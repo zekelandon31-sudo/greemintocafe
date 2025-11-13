@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Greeminto Cafe POS (Cloud Sync)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        // --- Firebase Imports ---
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, doc, onSnapshot, setDoc, updateDoc, collection, addDoc, 
+            deleteDoc, serverTimestamp, increment, query, orderBy, limit, setLogLevel
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- CONFIGURATION ---
+        const USERS = [
+            { name: "Hady Salah", pin: "54552" },
+            { name: "Mohammed Awad", pin: "16624" },
+            { name: "Moatasem Sliem", pin: "24050" }
+        ];
+
+        const categories = [
+            { id: 'all', name: 'All Menu', icon: 'fa-layer-group' },
+            { id: 'hot-coffee', name: 'Hot Coffee', icon: 'fa-mug-hot' },
+            { id: 'iced-coffee', name: 'Iced Coffee', icon: 'fa-glass-water' },
+            { id: 'smoothie', name: 'Smoothie & Soda', icon: 'fa-lemon' },
+            { id: 'milkshake', name: 'Milkshakes', icon: 'fa-ice-cream' },
+            { id: 'hot-drinks', name: 'Hot Drinks', icon: 'fa-fire-flame-curved' },
+            { id: 'dessert', name: 'Desserts', icon: 'fa-cake-candles' },
+        ];
+
+        const menuItems = [
+             { id: 101, name: 'Ristretto Single', price: 30, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 102, name: 'Espresso Single', price: 35, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 103, name: 'Espresso Double', price: 50, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 104, name: 'Americano', price: 50, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 105, name: 'Cortado', price: 70, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 106, name: 'Macchiato', price: 40, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 107, name: 'Long Black', price: 55, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 108, name: 'Turkish Single', price: 30, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 109, name: 'Turkish Double', price: 45, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 110, name: 'Spiced Turkish Single', price: 35, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 111, name: 'Spiced Turkish Double', price: 50, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 112, name: 'French Single', price: 45, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 113, name: 'French Double', price: 60, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 114, name: 'Hazelnut Single', price: 50, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 115, name: 'Hazelnut Double', price: 65, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 116, name: 'Flavoured Coffee S', price: 50, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 117, name: 'Flavoured Coffee D', price: 65, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 118, name: 'Latte', price: 60, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 119, name: 'Cappuccino', price: 70, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 120, name: 'Flat White', price: 80, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 121, name: 'Nescafe', price: 40, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 122, name: 'Mocha', price: 80, category: 'hot-coffee', color: 'bg-orange-100' },
+            { id: 201, name: 'Tea', price: 20, category: 'hot-drinks', color: 'bg-red-50' },
+            { id: 202, name: 'Green Tea', price: 25, category: 'hot-drinks', color: 'bg-green-50' },
+            { id: 203, name: 'Mint', price: 25, category: 'hot-drinks', color: 'bg-green-50' },
+            { id: 204, name: 'Anise', price: 25, category: 'hot-drinks', color: 'bg-yellow-50' },
+            { id: 205, name: 'Hibiscus', price: 25, category: 'hot-drinks', color: 'bg-red-100' },
+            { id: 206, name: 'Hospital', price: 40, category: 'hot-drinks', color: 'bg-gray-100' },
+            { id: 207, name: 'Cinnamon', price: 35, category: 'hot-drinks', color: 'bg-orange-50' },
+            { id: 208, name: 'Cinnamon Milk', price: 40, category: 'hot-drinks', color: 'bg-orange-100' },
+            { id: 209, name: 'Ginger', price: 25, category: 'hot-drinks', color: 'bg-yellow-100' },
+            { id: 210, name: 'Sahlab', price: 50, category: 'hot-drinks', color: 'bg-gray-100' },
+            { id: 211, name: 'Hot Cider', price: 50, category: 'hot-drinks', color: 'bg-orange-50' },
+            { id: 212, name: 'Hot Chocolate', price: 60, category: 'hot-drinks', color: 'bg-amber-100' },
+            { id: 301, name: 'Ice Latte', price: 70, category: 'iced-coffee', color: 'bg-blue-100' },
+            { id: 302, name: 'Spanish Latte', price: 90, category: 'iced-coffee', color: 'bg-blue-100' },
+            { id: 303, name: 'Ice Mocha', price: 80, category: 'iced-coffee', color: 'bg-blue-100' },
+            { id: 304, name: 'Frappuccino', price: 80, category: 'iced-coffee', color: 'bg-blue-100' },
+            { id: 305, name: 'Frappe', price: 80, category: 'iced-coffee', color: 'bg-blue-100' },
+            { id: 306, name: 'Ice Cappuccino', price: 80, category: 'iced-coffee', color: 'bg-blue-100' },
+            { id: 307, name: 'Ice Toffee Coffee', price: 85, category: 'iced-coffee', color: 'bg-blue-100' },
+            { id: 308, name: 'Caramel Macchiato', price: 90, category: 'iced-coffee', color: 'bg-blue-100' },
+            { id: 309, name: 'Affogato', price: 100, category: 'iced-coffee', color: 'bg-blue-100' },
+            { id: 401, name: 'Scotch Mint Soda', price: 60, category: 'smoothie', color: 'bg-green-100' },
+            { id: 402, name: 'Lemon Mint Smoothie', price: 50, category: 'smoothie', color: 'bg-green-100' },
+            { id: 403, name: 'Strawberry Smoothie', price: 50, category: 'smoothie', color: 'bg-red-100' },
+            { id: 404, name: 'Mix Berry Soda', price: 60, category: 'smoothie', color: 'bg-purple-100' },
+            { id: 405, name: 'Peach Soda', price: 50, category: 'smoothie', color: 'bg-orange-100' },
+            { id: 406, name: 'Blueberry Smoothie', price: 50, category: 'smoothie', color: 'bg-blue-200' },
+            { id: 407, name: 'Watermelon Smoothie', price: 50, category: 'smoothie', color: 'bg-red-200' },
+            { id: 408, name: 'Jelly Cola Smoothie', price: 50, category: 'smoothie', color: 'bg-amber-100' },
+            { id: 409, name: 'Pineapple Soda', price: 50, category: 'smoothie', color: 'bg-yellow-100' },
+            { id: 410, name: 'Kiwi Soda', price: 50, category: 'smoothie', color: 'bg-lime-100' },
+            { id: 411, name: 'Raspberry Soda', price: 50, category: 'smoothie', color: 'bg-pink-100' },
+            { id: 412, name: 'Blue Sky Soda', price: 50, category: 'smoothie', color: 'bg-cyan-100' },
+            { id: 501, name: 'Vanilla Shake M', price: 60, category: 'milkshake', color: 'bg-pink-50' },
+            { id: 502, name: 'Vanilla Shake L', price: 75, category: 'milkshake', color: 'bg-pink-50' },
+            { id: 503, name: 'Chocolate Shake M', price: 70, category: 'milkshake', color: 'bg-amber-100' },
+            { id: 504, name: 'Chocolate Shake L', price: 85, category: 'milkshake', color: 'bg-amber-100' },
+            { id: 505, name: 'Oreo Shake M', price: 80, category: 'milkshake', color: 'bg-gray-200' },
+            { id: 506, name: 'Oreo Shake L', price: 95, category: 'milkshake', color: 'bg-gray-200' },
+            { id: 507, name: 'Caramel Shake M', price: 70, category: 'milkshake', color: 'bg-yellow-100' },
+            { id: 508, name: 'Caramel Shake L', price: 85, category: 'milkshake', color: 'bg-yellow-100' },
+            { id: 509, name: 'Blueberry Shake M', price: 80, category: 'milkshake', color: 'bg-blue-100' },
+            { id: 510, name: 'Blueberry Shake L', price: 95, category: 'milkshake', color: 'bg-blue-100' },
+            { id: 511, name: 'Strawberry Shake M', price: 70, category: 'milkshake', color: 'bg-pink-100' },
+            { id: 512, name: 'Strawberry Shake L', price: 85, category: 'milkshake', color: 'bg-pink-100' },
+            { id: 513, name: 'Banana Shake M', price: 70, category: 'milkshake', color: 'bg-yellow-50' },
+            { id: 514, name: 'Banana Shake L', price: 85, category: 'milkshake', color: 'bg-yellow-50' },
+            { id: 515, name: 'Raspberry Shake M', price: 75, category: 'milkshake', color: 'bg-pink-200' },
+            { id: 516, name: 'Raspberry Shake L', price: 90, category: 'milkshake', color: 'bg-pink-200' },
+            { id: 517, name: 'Lotus Shake M', price: 80, category: 'milkshake', color: 'bg-orange-50' },
+            { id: 518, name: 'Lotus Shake L', price: 95, category: 'milkshake', color: 'bg-orange-50' },
+            { id: 519, name: 'Pistachio Shake M', price: 100, category: 'milkshake', color: 'bg-green-100' },
+            { id: 520, name: 'Pistachio Shake L', price: 115, category: 'milkshake', color: 'bg-green-100' },
+            { id: 521, name: 'Mango Shake M', price: 70, category: 'milkshake', color: 'bg-yellow-100' },
+            { id: 522, name: 'Mango Shake L', price: 85, category: 'milkshake', color: 'bg-yellow-100' },
+            { id: 523, name: 'Kiwi Shake M', price: 80, category: 'milkshake', color: 'bg-lime-100' },
+            { id: 524, name: 'Kiwi Shake L', price: 95, category: 'milkshake', color: 'bg-lime-100' },
+            { id: 525, name: 'Kinder Shake M', price: 80, category: 'milkshake', color: 'bg-red-50' },
+            { id: 526, name: 'Kinder Shake L', price: 95, category: 'milkshake', color: 'bg-red-50' },
+            { id: 527, name: 'Nutella Shake M', price: 80, category: 'milkshake', color: 'bg-amber-200' },
+            { id: 528, name: 'Nutella Shake L', price: 95, category: 'milkshake', color: 'bg-amber-200' },
+            { id: 601, name: 'Molten Cake', price: 80, category: 'dessert', color: 'bg-amber-200' },
+            { id: 602, name: 'Brownies Mega', price: 65, category: 'dessert', color: 'bg-amber-900 text-white' },
+            { id: 603, name: 'Brownies Walnuts', price: 65, category: 'dessert', color: 'bg-amber-800 text-white' },
+            { id: 604, name: 'Cheese Cake', price: 75, category: 'dessert', color: 'bg-yellow-100' },
+            { id: 605, name: 'Fudge Cake', price: 65, category: 'dessert', color: 'bg-amber-700 text-white' },
+        ];
+
+        // --- GLOBAL STATE ---
+        let cart = []; // ONLY for the "New Order" tab
+        let currentCategory = 'all';
+        let searchQuery = '';
+        let currentUser = null;
+        let enteredPin = '';
+        let isSubmittingOrder = false; // Prevents duplicate "Submit" clicks
+        
+        let currentOrderType = null; 
+        let currentTable = null;
+        let pendingItemId = null; 
+        let serviceCharge = 0;
+
+        // This holds the order being paid, distinct from the new order cart
+        let currentPaymentOrder = null; 
+        
+        let paymentState = {
+            customerType: 'Random',
+            customerName: '',
+            discount: 0,
+            paymentMethod: null,
+            total: 0,
+            due: 0
+        };
+
+        // --- FIREBASE STATE ---
+        let db, auth;
+        let shiftRef, logsRef, completedOrdersRef, activeOrdersRef;
+        let currentShiftData = { 
+            isOpen: false, openingBalance: 0, 
+            salesCash: 0, salesCard: 0, salesInstapay: 0, salesHouseAccount: 0,
+            payIns: 0, payOuts: 0 
+        };
+        let activeOrders = []; // Live cache from Firebase
+        let doneOrders = []; // Live cache from Firebase
+
+        // --- UI CACHE ---
+        const menuGrid = document.getElementById('menuGrid');
+        const cartItemsContainer = document.getElementById('cartItemsContainer');
+        const totalDisplay = document.getElementById('totalDisplay');
+        const tillStatusBadge = document.getElementById('tillStatusBadge');
+        const tillLockOverlay = document.getElementById('tillLockOverlay');
+        const loginScreen = document.getElementById('loginScreen');
+
+        // --- CORE ---
+        
+        async function initFirebase() {
+            try {
+                // ==========================================================
+                // === PASTE YOUR SECURE FIREBASE CONFIG OBJECT HERE ===
+                // ==========================================================
+                //
+                // This is a placeholder. Replace it with your new, secure keys.
+                //
+                  const firebaseConfig = {
+    apiKey: "AIzaSyAFNvnRjpeSsq7T11emSmjo7WoShznQCWM",
+    authDomain: "greeminto-pos-35971.firebaseapp.com",
+    projectId: "greeminto-pos-35971",
+    storageBucket: "greeminto-pos-35971.firebasestorage.app",
+    messagingSenderId: "869617140377",
+    appId: "1:869617140377:web:90ffa968f98e0fcbc6ee08",
+    measurementId: "G-FXCTB3P0SF"
+  };
+                //
+                // ==========================================================
+                // === END OF CONFIG AREA ===
+                // ==========================================================
+
+
+                if (firebaseConfig.apiKey === "YOUR_API_KEY") {
+                    document.body.innerHTML = `<div class="fixed inset-0 z-[200] flex items-center justify-center bg-white p-4">
+                        <div class="bg-red-50 border border-red-200 text-red-800 p-6 rounded-lg shadow-md max-w-lg text-center">
+                            <h2 class="text-xl font-bold mb-2">Configuration Error</h2>
+                            <p>You must add your own Firebase config to the HTML file to run this app.</p>
+                            <p class="mt-4 text-sm">Follow the steps I provided to get your keys from the Firebase console.</p>
+                        </div>
+                    </div>`;
+                    return; 
+                }
+
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                setLogLevel('Debug');
+
+                await signInAnonymously(auth);
+                
+                shiftRef = doc(db, "pos-shift", "current");
+                logsRef = collection(shiftRef, "logs");
+                completedOrdersRef = collection(shiftRef, "completed_orders");
+                activeOrdersRef = collection(db, "pos-active-orders");
+                
+                setupFirestoreListeners();
+                initPOS();
+
+            } catch (error) {
+                console.error("Firebase Init Error:", error);
+                document.body.innerHTML = `<div class="p-4 bg-red-100 text-red-800">Critical Error: Could not connect to database. ${error.message}</div>`;
+            }
+        }
+
+        function setupFirestoreListeners() {
+            // --- TILL STATUS LISTENER ---
+            // This is now the *only* source of truth for till data.
+            onSnapshot(shiftRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    currentShiftData = docSnap.data();
+                } else {
+                    currentShiftData = { 
+                        isOpen: false, openingBalance: 0, 
+                        salesCash: 0, salesCard: 0, salesInstapay: 0, salesHouseAccount: 0,
+                        payIns: 0, payOuts: 0 
+                    };
+                    setDoc(shiftRef, currentShiftData, { merge: true }).catch(e => console.error("Error setting initial shift", e));
+                }
+                updateTillUI(); // Update all till UI elements instantly
+            });
+
+            // --- ACTIVE ORDERS LISTENER ---
+            const activeOrdersQuery = query(activeOrdersRef, orderBy("time", "asc"));
+            onSnapshot(activeOrdersQuery, (snapshot) => {
+                activeOrders = snapshot.docs.map(doc => ({ ...doc.data(), firestoreId: doc.id }));
+                renderActiveOrders(); // Update "Active Orders" tab
+            });
+
+            // --- TILL LOGS LISTENER ---
+            const logsQuery = query(logsRef, orderBy("time", "desc"), limit(20));
+            onSnapshot(logsQuery, (snapshot) => {
+                const logs = snapshot.docs.map(doc => doc.data());
+                renderTillLogs(logs); // Update Admin "Logs" tab
+            });
+
+            // --- DONE ORDERS LISTENER ---
+            // This single listener updates BOTH the sidebar and the admin panel
+            const completedQuery = query(completedOrdersRef, orderBy("time", "desc"), limit(50));
+            onSnapshot(completedQuery, (snapshot) => {
+                doneOrders = snapshot.docs.map(doc => doc.data());
+                renderDoneOrdersSidebar(); // Update Sidebar "Done" tab
+                renderOrderHistoryAdmin(); // Update Admin "Done/Sold" tab
+            });
+        }
+
+        function initPOS() {
+            renderCategories();
+            renderMenu();
+            updateTime();
+            setInterval(updateTime, 60000);
+            
+            document.getElementById('searchInput').addEventListener('input', (e) => {
+                searchQuery = e.target.value.toLowerCase();
+                renderMenu();
+            });
+
+            document.getElementById('mobileCartToggle').addEventListener('click', () => {
+                document.getElementById('cartSidebar').classList.remove('translate-x-full');
+            });
+            
+            document.getElementById('clearCartBtn').addEventListener('click', () => {
+                if (cart.length > 0 && confirm('Clear current order? This will discard changes.')) {
+                    resetCart();
+                }
+            });
+
+            document.getElementById('discountAmount').addEventListener('input', (e) => updatePaymentModalTotals(parseFloat(e.target.value) || 0));
+            document.getElementById('customerName').addEventListener('input', (e) => updatePaymentModalTotals(null, e.target.value.trim()));
+        }
+
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('currentDate').innerText = now.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+            document.getElementById('currentTime').innerText = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function formatMoney(amount) {
+            return (amount || 0).toFixed(2) + ' EGP';
+        }
+
+        // --- LOGIN SYSTEM ---
+        window.appendPin = (digit) => { if (enteredPin.length < 5) { enteredPin += digit; updatePinDisplay(); } }
+        window.clearPin = () => { enteredPin = ''; updatePinDisplay(); document.getElementById('loginError').innerText = ''; }
+        window.backspacePin = () => { enteredPin = enteredPin.slice(0, -1); updatePinDisplay(); }
+        function updatePinDisplay() { document.getElementById('pinDisplay').value = enteredPin; }
+        
+        window.attemptLogin = () => {
+            const user = USERS.find(u => u.pin === enteredPin);
+            if (user) {
+                currentUser = user;
+                loginScreen.classList.add('fade-out');
+                setTimeout(() => loginScreen.classList.add('hidden'), 300);
+                document.getElementById('currentUserDisplay').innerText = "Server: " + user.name;
+                document.getElementById('currentUserDisplay').classList.add('text-green-600', 'font-bold');
+                clearPin();
+            } else {
+                document.getElementById('loginError').innerText = 'Invalid PIN. Please try again.';
+                enteredPin = ''; updatePinDisplay();
+            }
+        }
+        window.logout = () => {
+            if (confirm('Log out?')) {
+                currentUser = null;
+                loginScreen.classList.remove('hidden');
+                setTimeout(() => loginScreen.classList.remove('fade-out'), 10); 
+                document.getElementById('currentUserDisplay').innerText = "Not Logged In";
+                document.getElementById('currentUserDisplay').classList.remove('text-green-600', 'font-bold');
+            }
+        }
+
+        // --- TILL & ADMIN ---
+        // This function just renders the data from the live `currentShiftData` object.
+        // This makes it feel fast and not "clunky".
+        function updateTillUI() {
+            if (!currentShiftData) return; 
+
+            if (currentShiftData.isOpen) {
+                tillStatusBadge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-green-100 text-green-600";
+                tillStatusBadge.innerText = "Till Open";
+                tillLockOverlay.classList.add('hidden');
+                document.getElementById('adminTillStatusBanner').className = "p-4 rounded-xl flex justify-between items-center shadow-sm bg-green-50 border border-green-200";
+                document.getElementById('adminTillStatusBanner').innerHTML = `<div><p class="font-bold text-green-800">Status: Shift Open</p><p class="text-xs text-green-600">Ready</p></div><div class="w-10 h-10 rounded-full bg-green-200 flex items-center justify-center text-green-700"><i class="fa-solid fa-check"></i></div>`;
+                document.getElementById('btnOpenTill').classList.add('hidden');
+                document.getElementById('btnCloseTill').classList.remove('hidden');
+                document.getElementById('btnPayIn').classList.remove('opacity-50', 'cursor-not-allowed');
+                document.getElementById('btnPayOut').classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                tillStatusBadge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-red-100 text-red-600";
+                tillStatusBadge.innerText = "Till Closed";
+                tillLockOverlay.classList.remove('hidden');
+                 document.getElementById('adminTillStatusBanner').className = "p-4 rounded-xl flex justify-between items-center shadow-sm bg-red-50 border border-red-200";
+                 document.getElementById('adminTillStatusBanner').innerHTML = `<div><p class="font-bold text-red-800">Status: Shift Closed</p><p class="text-xs text-red-600">Open till to start</p></div><div class="w-10 h-10 rounded-full bg-red-200 flex items-center justify-center text-red-700"><i class="fa-solid fa-lock"></i></div>`;
+                document.getElementById('btnOpenTill').classList.remove('hidden');
+                document.getElementById('btnCloseTill').classList.add('hidden');
+                document.getElementById('btnPayIn').classList.add('opacity-50', 'cursor-not-allowed');
+                document.getElementById('btnPayOut').classList.add('opacity-50', 'cursor-not-allowed');
+            }
+            
+            const netIO = (currentShiftData.payIns || 0) - (currentShiftData.payOuts || 0);
+            const totalSales = (currentShiftData.salesCash || 0) + (currentShiftData.salesCard || 0) + (currentShiftData.salesInstapay || 0) + (currentShiftData.salesHouseAccount || 0);
+            const expected = (currentShiftData.openingBalance || 0) + (currentShiftData.salesCash || 0) + netIO;
+            
+            document.getElementById('dispOpening').innerText = formatMoney(currentShiftData.openingBalance);
+            document.getElementById('dispTotalSales').innerText = formatMoney(totalSales); 
+            document.getElementById('dispNetIO').innerText = formatMoney(netIO);
+            document.getElementById('dispExpected').innerText = formatMoney(expected); 
+
+            document.getElementById('dispCashSales').innerText = formatMoney(currentShiftData.salesCash);
+            document.getElementById('dispCardSales').innerText = formatMoney(currentShiftData.salesCard);
+            document.getElementById('dispInstapaySales').innerText = formatMoney(currentShiftData.salesInstapay);
+            document.getElementById('dispHouseSales').innerText = formatMoney(currentShiftData.salesHouseAccount);
+
+        }
+
+        // Renders logs from the live `logs` data.
+        function renderTillLogs(logs) {
+            const logContainer = document.getElementById('movementsLog');
+            if (!logs || logs.length === 0) { logContainer.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-400">No logs yet</td></tr>'; return; }
+            logContainer.innerHTML = logs.map(log => {
+                const timeStr = log.time ? new Date(log.time.seconds * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '...';
+                return `<tr class="hover:bg-gray-50 transition"><td class="px-4 py-3 text-gray-600">${timeStr}</td><td class="px-4 py-3 font-medium">${log.user}</td><td class="px-4 py-3"><span class="px-2 py-1 rounded text-xs font-medium ${log.type === 'OPEN' ? 'bg-blue-100 text-blue-700' : log.type === 'CLOSE' ? 'bg-gray-200 text-gray-700' : log.type === 'IN' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${log.type}</span></td><td class="px-4 py-3">${log.note}</td><td class="px-4 py-3 text-right font-medium">${log.type === 'OUT' ? '-' : ''}${formatMoney(log.amount)}</td></tr>`
+            }).join('');
+        }
+
+        // Renders the ADMIN panel "Done/Sold" list from the live `doneOrders` data.
+        function renderOrderHistoryAdmin() { 
+             const orderContainer = document.getElementById('ordersLogAdmin');
+             if (!doneOrders || doneOrders.length === 0) { orderContainer.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-400">No completed orders this shift</td></tr>'; return; }
+             orderContainer.innerHTML = doneOrders.map(order => {
+                 const timeStr = order.time ? new Date(order.time.seconds * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '...';
+                 return `
+                <tr class="hover:bg-gray-50 transition border-b border-gray-100 last:border-0">
+                    <td class="px-4 py-3 font-medium text-gray-900">#${order.id}</td>
+                    <td class="px-4 py-3 text-gray-500">${timeStr}</td>
+                    <td class="px-4 py-3 text-gray-800 text-sm">${order.type === 'dine-in' ? order.table : 'Takeaway'}</td>
+                    <td class="px-4 py-3 text-gray-600 text-xs">${order.customerName || 'Random'}</td>
+                    <td class="px-4 py-3 text-xs font-medium ${order.paymentMethod === 'CASH' ? 'text-green-600' : 'text-blue-600'}">${order.paymentMethod}</td>
+                    <td class="px-4 py-3 text-right font-bold text-green-600">${formatMoney(order.total)}</td>
+                </tr>`
+             }).join('');
+        }
+
+        // Renders the SIDEBAR "Done" list from the live `doneOrders` data.
+        function renderDoneOrdersSidebar() {
+            const container = document.getElementById('doneOrdersContainer');
+            if (!doneOrders || doneOrders.length === 0) {
+                container.innerHTML = `<div class="text-center text-gray-400 mt-10"><i class="fa-solid fa-check-double text-4xl mb-2 text-gray-300"></i><p>No completed orders</p></div>`;
+                return;
+            }
+            container.innerHTML = [...doneOrders].reverse().map((order) => { // Show most recent first
+                const isDineIn = order.type === 'dine-in';
+                const title = isDineIn ? order.table : `Takeaway #${order.id}`;
+                const icon = isDineIn ? 'fa-utensils' : 'fa-bag-shopping';
+                const timeStr = order.time ? new Date(order.time.seconds * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '...';
+                
+                let paymentColor = 'text-gray-500';
+                if(order.paymentMethod === 'CASH') paymentColor = 'text-green-600';
+                if(order.paymentMethod === 'Bank Card') paymentColor = 'text-blue-600';
+                if(order.paymentMethod === 'Instapay') paymentColor = 'text-purple-600';
+                if(order.paymentMethod === 'House Account') paymentColor = 'text-red-600';
+
+                return `
+                <div class="bg-white p-3 rounded-lg shadow-sm border border-gray-100 opacity-80">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <h3 class="font-bold text-gray-500 line-through"><i class="fa-solid ${icon} text-xs mr-2 text-gray-400"></i>${title}</h3>
+                            <p class="text-xs text-gray-400">${timeStr} • ${order.user}</p>
+                        </div>
+                        <span class="font-bold text-gray-500 text-sm line-through">${formatMoney(order.total)}</span>
+                    </div>
+                    <div class="text-xs ${paymentColor} font-bold text-right border-t border-gray-100 pt-1 mt-1">
+                        PAID: ${order.paymentMethod}
+                    </div>
+                </div>
+            `}).join('');
+        }
+
+
+        async function addLog(type, amount, note) {
+            if (!currentUser) { 
+                alert("Error: No user is logged in.");
+                return; 
+            }
+            await addDoc(logsRef, { 
+                time: serverTimestamp(), 
+                user: currentUser.name, 
+                type, 
+                amount, 
+                note 
+            });
+        }
+
+        window.openAdminPanel = () => {
+            // Data is already live, just show the modal.
+            document.getElementById('adminModal').classList.remove('hidden');
+        }
+        window.closeAdminPanel = () => document.getElementById('adminModal').classList.add('hidden');
+        
+        window.switchAdminTab = (tabName) => {
+            if (tabName === 'till') {
+                document.getElementById('tab-till').className = "flex-1 py-4 text-sm font-medium text-green-600 border-b-2 border-green-500 bg-green-50 transition-colors";
+                document.getElementById('tab-orders-admin').className = "flex-1 py-4 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors";
+                document.getElementById('content-till').classList.remove('hidden'); document.getElementById('content-orders-admin').classList.add('hidden');
+            } else {
+                document.getElementById('tab-orders-admin').className = "flex-1 py-4 text-sm font-medium text-green-600 border-b-2 border-green-500 bg-green-50 transition-colors";
+                document.getElementById('tab-till').className = "flex-1 py-4 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors";
+                document.getElementById('content-orders-admin').classList.remove('hidden'); document.getElementById('content-till').classList.add('hidden');
+            }
+        }
+
+        // Utility Modal Logic
+        let currentUtilAction = null;
+        window.showPayInOut = (type) => {
+            if (!currentShiftData.isOpen) return;
+            if (!currentUser) { alert("Please log in first."); return; }
+            currentUtilAction = type;
+            document.getElementById('utilInputAmount').value = ''; document.getElementById('utilInputNote').value = '';
+            document.getElementById('utilVarianceDisplay').classList.add('hidden'); document.getElementById('utilNoteContainer').classList.remove('hidden');
+            document.getElementById('utilModalTitle').innerText = type === 'in' ? 'Pay In' : 'Pay Out';
+            document.getElementById('utilityModal').classList.add('flex');
+            document.getElementById('utilityModal').classList.remove('hidden');
+        }
+
+        window.initOpenTill = () => {
+            if (!currentUser) { alert("Please log in first."); return; }
+            currentUtilAction = 'open';
+            document.getElementById('utilModalTitle').innerText = "Open Till"; document.getElementById('utilInputAmount').value = '';
+            document.getElementById('utilNoteContainer').classList.add('hidden'); document.getElementById('utilVarianceDisplay').classList.add('hidden');
+            document.getElementById('utilityModal').classList.add('flex');
+            document.getElementById('utilityModal').classList.remove('hidden');
+        }
+
+        window.initCloseTill = () => {
+            if (!currentUser) { alert("Please log in first."); return; }
+            currentUtilAction = 'close';
+            const expected = (currentShiftData.openingBalance || 0) + (currentShiftData.salesCash || 0) + (currentShiftData.payIns || 0) - (currentShiftData.payOuts || 0);
+            document.getElementById('utilModalTitle').innerText = "Close Till"; document.getElementById('utilInputAmount').value = '';
+            document.getElementById('utilNoteContainer').classList.add('hidden'); document.getElementById('utilVarianceDisplay').classList.remove('hidden');
+            document.getElementById('utilExpectedVal').innerText = formatMoney(expected);
+            
+            document.getElementById('utilInputAmount').oninput = function() {
+                const val = parseFloat(this.value) || 0;
+                const variance = val - expected;
+                document.getElementById('utilVarianceVal').innerText = formatMoney(variance);
+                document.getElementById('utilVarianceVal').className = variance === 0 ? "font-bold text-green-600" : "font-bold text-red-500";
+            };
+            document.getElementById('utilityModal').classList.add('flex');
+            document.getElementById('utilityModal').classList.remove('hidden');
+        }
+
+        window.closeUtilModal = () => { document.getElementById('utilityModal').classList.add('hidden'); document.getElementById('utilityModal').classList.remove('flex'); document.getElementById('utilInputAmount').oninput = null; }
+
+        document.getElementById('utilConfirmBtn').addEventListener('click', async () => {
+            const amount = parseFloat(document.getElementById('utilInputAmount').value);
+            const note = document.getElementById('utilInputNote').value || 'Manual Entry';
+            if (isNaN(amount) || amount < 0) return;
+            if (!currentUser) { alert("Error: No user is logged in."); return; }
+
+            try {
+                if (currentUtilAction === 'open') {
+                    await setDoc(shiftRef, { 
+                        isOpen: true, 
+                        openingBalance: amount, 
+                        salesCash: 0, salesCard: 0, salesInstapay: 0, salesHouseAccount: 0,
+                        payIns: 0, 
+                        payOuts: 0 
+                    });
+                    // Note: This does not clear old logs or completed orders,
+                    // a full "End of Day" system would be needed.
+                    await addLog('OPEN', amount, 'Start of Shift');
+                } else if (currentUtilAction === 'in') { 
+                    await updateDoc(shiftRef, { payIns: increment(amount) });
+                    await addLog('IN', amount, note);
+                } else if (currentUtilAction === 'out') { 
+                    await updateDoc(shiftRef, { payOuts: increment(amount) });
+                    await addLog('OUT', amount, note);
+                } else if (currentUtilAction === 'close') {
+                    const expected = (currentShiftData.openingBalance || 0) + (currentShiftData.salesCash || 0) + (currentShiftData.payIns || 0) - (currentShiftData.payOuts || 0);
+                    await updateDoc(shiftRef, { isOpen: false });
+                    await addLog('CLOSE', amount, `Variance: ${(amount - expected).toFixed(2)}`);
+                }
+            } catch (error) {
+                console.error("Error updating till:", error);
+                alert("Database error: " + error.message);
+            }
+            closeUtilModal();
+        });
+
+        // --- MENU & CART ---
+        function renderCategories() {
+            document.getElementById('categoryContainer').innerHTML = categories.map(cat => `
+                <button onclick="setCategory('${cat.id}')" class="px-4 py-2 rounded-full text-sm font-medium mr-2 border transition-all duration-200 flex items-center gap-2 ${currentCategory === cat.id ? 'category-active shadow-md' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}">
+                    <i class="fa-solid ${cat.icon}"></i>${cat.name}
+                </button>`).join('');
+        }
+
+        function renderMenu() {
+            const filteredItems = menuItems.filter(item => (currentCategory === 'all' || item.category === currentCategory) && item.name.toLowerCase().includes(searchQuery));
+            if (filteredItems.length === 0) { menuGrid.innerHTML = ''; document.getElementById('emptyState').classList.remove('hidden'); return; }
+            document.getElementById('emptyState').classList.add('hidden');
+            menuGrid.innerHTML = filteredItems.map(item => `
+                <div onclick="addToCart(${item.id})" class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 cursor-pointer hover:shadow-md hover:border-green-300 transition duration-200 flex flex-col h-32 justify-between relative overflow-hidden group active:scale-95">
+                    <div class="absolute -right-4 -bottom-4 w-16 h-16 rounded-full opacity-20 ${item.color}"></div>
+                    <div class="relative z-10">
+                        <h3 class="font-semibold text-gray-800 text-sm leading-tight line-clamp-2">${item.name}</h3>
+                        <span class="text-[10px] uppercase tracking-wider text-gray-400 font-medium mt-1 block">${categories.find(c => c.id === item.category)?.name || 'Custom'}</span>
+                    </div>
+                    <div class="flex justify-between items-end relative z-10 mt-2">
+                        <span class="font-bold text-green-600">${item.price} <span class="text-xs font-normal text-gray-500">EGP</span></span>
+                        <div class="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-gray-400 group-hover:bg-green-500 group-hover:text-white transition-colors"><i class="fa-solid fa-plus text-xs"></i></div>
+                    </div>
+                </div>`).join('');
+        }
+
+        // Renders the "New Order" cart
+        function renderCart() {
+            // Update Header Info
+            if (currentOrderType) {
+                document.getElementById('currentOrderInfo').classList.remove('hidden');
+                document.getElementById('startPrompt').classList.add('hidden');
+                document.getElementById('orderTypeLabel').innerText = currentOrderType === 'takeaway' ? 'Takeaway' : 'Dine-in';
+                document.getElementById('orderTypeIcon').innerHTML = currentOrderType === 'takeaway' ? '<i class="fa-solid fa-bag-shopping"></i>' : '<i class="fa-solid fa-utensils"></i>';
+                
+                if (currentOrderType === 'dine-in' && currentTable) {
+                    document.getElementById('tableInfoDisplay').classList.remove('hidden');
+                    document.getElementById('tableLabel').innerText = currentTable;
+                } else {
+                    document.getElementById('tableInfoDisplay').classList.add('hidden');
+                }
+            } else {
+                document.getElementById('currentOrderInfo').classList.add('hidden');
+                document.getElementById('startPrompt').classList.remove('hidden');
+            }
+
+            // Update cart items
+            if (cart.length === 0) {
+                cartItemsContainer.innerHTML = `<div class="h-full flex flex-col items-center justify-center text-gray-400 space-y-4 opacity-50"><i class="fa-solid fa-cart-plus text-6xl"></i><div class="text-center"><p class="font-medium">Empty Order</p></div></div>`;
+                document.getElementById('mobileCartCount').classList.add('hidden');
+            } else {
+                document.getElementById('mobileCartCount').classList.remove('hidden');
+                document.getElementById('mobileCartCount').innerText = cart.reduce((acc, item) => acc + item.qty, 0);
+
+                cartItemsContainer.innerHTML = cart.map((item, index) => {
+                    const itemTotal = (item.price + (item.addons || []).reduce((sum, a) => sum + a.price, 0)) * item.qty;
+                    const addonsHtml = (item.addons || []).map(addon => `<div class="text-xs text-gray-500 flex justify-between pl-2 border-l-2 border-green-100 mt-1"><span>+ ${addon.name}</span><span>${addon.price.toFixed(2)}</span></div>`).join('');
+                    return `<div class="bg-white p-2 rounded-lg border border-gray-100 shadow-sm group">
+                        <div class="flex items-center justify-between">
+                            <div class="flex-1 min-w-0 mr-2">
+                                <div class="flex items-center gap-2"><p class="text-sm font-semibold text-gray-800 truncate">${item.name}</p><button onclick="initAddon(${index})" class="text-gray-300 hover:text-blue-500"><i class="fa-solid fa-wand-magic-sparkles text-xs"></i></button></div>
+                                <p class="text-xs text-gray-500">${item.price} EGP</p>
+                            </div>
+                            <div class="flex items-center bg-gray-100 rounded-lg"><button onclick="updateQty(${index}, -1)" class="w-7 h-7 flex items-center justify-center hover:bg-red-50"><i class="fa-solid fa-minus text-xs"></i></button><span class="w-6 text-center text-sm font-medium">${item.qty}</span><button onclick="updateQty(${index}, 1)" class="w-7 h-7 flex items-center justify-center hover:bg-green-50"><i class="fa-solid fa-plus text-xs"></i></button></div>
+                        </div>
+                        ${addonsHtml ? `<div class="mt-2 pt-1 border-t border-gray-50">${addonsHtml}</div>` : ''}
+                        <div class="text-right text-sm font-bold text-gray-800 mt-1">${itemTotal.toFixed(2)} EGP</div>
+                    </div>`;
+                }).join('');
+            }
+            
+            updateTotals();
+            
+            // Also re-render active orders to show disabled state
+            renderActiveOrders(); 
+        }
+
+        function updateTotals() {
+            const cartTotal = cart.reduce((acc, item) => acc + ((item.price + (item.addons || []).reduce((s, a) => s + a.price, 0)) * item.qty), 0);
+            totalDisplay.innerText = formatMoney(cartTotal + serviceCharge);
+        }
+        
+        window.updateServiceCharge = (val) => { 
+            serviceCharge = parseFloat(val) || 0; 
+            updateTotals(); 
+        }
+        window.setCategory = (id) => { currentCategory = id; renderCategories(); renderMenu(); }
+
+        // --- ORDER TYPE LOGIC ---
+        window.addToCart = (id) => {
+            if (!currentShiftData.isOpen) { alert("Till is closed. Open till first."); return; }
+            if (!currentOrderType) {
+                pendingItemId = id;
+                document.getElementById('typeSelectionModal').classList.remove('hidden');
+                document.getElementById('typeSelectionModal').classList.add('flex');
+                return;
+            }
+
+            const item = menuItems.find(i => i.id === id);
+            const existingIndex = cart.findIndex(i => i.id === id && (!i.addons || i.addons.length === 0));
+            if (existingIndex > -1) cart[existingIndex].qty++; else cart.push({ ...item, qty: 1, addons: [] });
+            renderCart();
+        }
+
+        window.confirmOrderType = (type, table = null) => {
+            currentOrderType = type;
+            currentTable = table;
+            
+            document.getElementById('typeSelectionModal').classList.add('hidden');
+            document.getElementById('typeSelectionModal').classList.remove('flex');
+            document.getElementById('modalTableSelector').classList.add('hidden');
+
+            if (pendingItemId === 'custom') {
+                 addCustomItem(true); 
+            } else if (pendingItemId) {
+                addToCart(pendingItemId);
+            }
+            pendingItemId = null;
+            renderCart();
+        }
+
+        window.showTableSelection = () => { document.getElementById('modalTableSelector').classList.remove('hidden'); }
+        window.resetTypeModal = () => { document.getElementById('modalTableSelector').classList.add('hidden'); }
+
+        window.updateQty = (index, change) => {
+            cart[index].qty += change;
+            if (cart[index].qty <= 0) cart.splice(index, 1);
+            if (cart.length === 0) { resetCart(); } else { renderCart(); }
+        }
+        
+        window.addCustomItem = (force = false) => {
+             if (!currentShiftData.isOpen) { alert("Till is closed."); return; }
+             if (!currentOrderType && !force) { 
+                pendingItemId = 'custom';
+                document.getElementById('typeSelectionModal').classList.remove('hidden');
+                document.getElementById('typeSelectionModal').classList.add('flex');
+                return; 
+            }
+            const name = document.getElementById('customName').value.trim() || 'Custom Item';
+            const price = parseFloat(document.getElementById('customPrice').value);
+            if (!price) return;
+            cart.push({ id: Date.now(), name, price, category: 'custom', color: 'bg-gray-100', qty: 1, addons: [] });
+            document.getElementById('customName').value = ''; document.getElementById('customPrice').value = ''; document.getElementById('customItemForm').classList.add('hidden');
+            renderCart();
+        }
+
+        window.toggleCustomItem = () => { document.getElementById('customItemForm').classList.toggle('hidden'); }
+
+        // Addons
+        let currentAddonTargetIndex = null;
+        window.initAddon = (index) => { 
+            currentAddonTargetIndex = index; document.getElementById('addonName').value = ''; document.getElementById('addonPrice').value = ''; document.getElementById('addonModal').classList.add('flex');
+            document.getElementById('addonModal').classList.remove('hidden');
+        }
+        window.closeAddonModal = () => { document.getElementById('addonModal').classList.add('hidden'); document.getElementById('addonModal').classList.remove('flex'); currentAddonTargetIndex = null; }
+        window.confirmAddon = () => {
+            const name = document.getElementById('addonName').value.trim();
+            const price = parseFloat(document.getElementById('addonPrice').value) || 0;
+            if (name) {
+                if (!cart[currentAddonTargetIndex].addons) cart[currentAddonTargetIndex].addons = [];
+                cart[currentAddonTargetIndex].addons.push({ name, price });
+                renderCart();
+            }
+            closeAddonModal();
+        }
+        
+        // --- NEW LINEAR WORKFLOW ---
+        
+        function resetCart() {
+            cart = [];
+            serviceCharge = 0;
+            currentOrderType = null;
+            currentTable = null;
+            document.getElementById('serviceChargeInput').value = '';
+            document.getElementById('serviceChargeInput').disabled = false;
+            renderCart(); // This will also update buttons and active orders
+        }
+        
+        // This button now ONLY submits a new order.
+        window.submitNewOrder = async () => {
+            if (cart.length === 0) { return; }
+            if (!currentUser) { alert("Please log in first."); return; }
+            if (isSubmittingOrder) return; // Prevent double-click
+
+            isSubmittingOrder = true;
+            document.getElementById('mainCartButton').classList.add('opacity-50', 'cursor-not-allowed');
+            
+            const cartTotal = cart.reduce((acc, item) => acc + ((item.price + (item.addons || []).reduce((s, a) => s + a.price, 0)) * item.qty), 0);
+            const finalTotal = cartTotal + serviceCharge;
+
+            try {
+                const orderData = {
+                    id: Math.floor(Math.random() * 10000) + 1000,
+                    time: serverTimestamp(),
+                    user: currentUser.name,
+                    cart: JSON.parse(JSON.stringify(cart)), 
+                    type: currentOrderType,
+                    table: currentTable,
+                    serviceCharge: serviceCharge,
+                    total: finalTotal,
+                    totalBeforeDiscount: finalTotal, 
+                };
+                
+                await addDoc(activeOrdersRef, orderData);
+                resetCart(); // Vanish from "New Order"
+                switchSidebarTab('orders'); // Teleport to "Active"
+            } catch (error) {
+                console.error("Error submitting new order:", error);
+                alert("Database Error: " + error.message);
+            } finally {
+                isSubmittingOrder = false;
+                document.getElementById('mainCartButton').classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        // --- PAYMENT MODAL LOGIC ---
+        
+        window.initiatePayment = (firestoreId) => {
+            if (cart.length > 0) {
+                // This state is now handled by disabling the button, but we keep this as a fallback.
+                alert("Please submit your new order before paying for an active one.");
+                return;
+            }
+            
+            const orderToPay = activeOrders.find(o => o.firestoreId === firestoreId);
+            if (!orderToPay) {
+                console.error("Could not find active order with ID:", firestoreId);
+                return;
+            }
+
+            currentPaymentOrder = orderToPay;
+            
+            const total = orderToPay.total;
+            paymentState = {
+                customerType: 'Random',
+                customerName: '',
+                discount: 0,
+                paymentMethod: null,
+                total: total,
+                due: total
+            };
+            
+            document.getElementById('paymentModalOrderNum').innerText = orderToPay.id;
+            document.getElementById('customerName').value = '';
+            document.getElementById('discountAmount').value = '';
+            document.getElementById('paymentModalTotal').innerText = formatMoney(total);
+            document.getElementById('paymentModalDue').innerText = formatMoney(total);
+            document.getElementById('paymentModal').classList.remove('hidden');
+            document.getElementById('paymentModal').classList.add('flex');
+            window.switchPaymentCustomerTab('Random');
+            window.selectPaymentMethod(null); 
+        }
+
+        window.closePaymentModal = () => {
+            document.getElementById('paymentModal').classList.add('hidden');
+            document.getElementById('paymentModal').classList.remove('flex');
+            currentPaymentOrder = null; // Clear the order being paid
+        }
+
+        window.switchPaymentCustomerTab = (type) => {
+            paymentState.customerType = type;
+            const tabRandom = document.getElementById('custTabRandom');
+            const tabRegular = document.getElementById('custTabRegular');
+            const regularDetails = document.getElementById('regularCustomerDetails');
+            
+            if (type === 'Random') {
+                tabRandom.className = "flex-1 py-2 text-sm font-bold text-green-700 bg-white rounded-md shadow";
+                tabRegular.className = "flex-1 py-2 text-sm font-medium text-gray-500 hover:text-gray-800";
+                regularDetails.classList.add('hidden');
+                document.getElementById('discountAmount').value = '';
+                updatePaymentModalTotals(0, '');
+            } else {
+                tabRandom.className = "flex-1 py-2 text-sm font-medium text-gray-500 hover:text-gray-800";
+                tabRegular.className = "flex-1 py-2 text-sm font-bold text-green-700 bg-white rounded-md shadow";
+                regularDetails.classList.remove('hidden');
+                updatePaymentModalTotals();
+            }
+        }
+
+        function updatePaymentModalTotals(discount = null, name = null) {
+            if (discount !== null) paymentState.discount = discount;
+            if (name !== null) paymentState.customerName = name;
+
+            paymentState.due = paymentState.total - paymentState.discount;
+            document.getElementById('paymentModalDue').innerText = formatMoney(paymentState.due);
+
+            const houseBtn = document.getElementById('payMethod-House Account');
+            if (paymentState.customerType === 'Regular' && paymentState.customerName.length > 0) {
+                houseBtn.disabled = false;
+                houseBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+            } else {
+                houseBtn.disabled = true;
+                houseBtn.classList.add('opacity-40', 'cursor-not-allowed');
+                if (paymentState.paymentMethod === 'House Account') {
+                    window.selectPaymentMethod(null);
+                }
+            }
+            checkConfirmPayment();
+        }
+
+        window.selectPaymentMethod = (method) => {
+            paymentState.paymentMethod = method;
+            const buttons = document.querySelectorAll('.payment-method-btn');
+            buttons.forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-green-500', 'bg-green-50', 'text-green-700');
+                btn.classList.add('bg-white', 'text-gray-700');
+            });
+            if (method) {
+                const selectedBtn = document.getElementById(`payMethod-${method}`);
+                selectedBtn.classList.add('ring-2', 'ring-green-500', 'bg-green-50', 'text-green-700');
+            }
+            checkConfirmPayment();
+        }
+
+        function checkConfirmPayment() {
+            const confirmBtn = document.getElementById('confirmPaymentBtn');
+            if (paymentState.paymentMethod) {
+                confirmBtn.disabled = false;
+                confirmBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                confirmBtn.disabled = true;
+                confirmBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        window.confirmPayment = async () => {
+            if (!paymentState.paymentMethod || !currentUser || !currentPaymentOrder) return;
+
+            // Prevent double-click
+            const confirmBtn = document.getElementById('confirmPaymentBtn');
+            confirmBtn.disabled = true;
+            confirmBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            try {
+                const finalTotalAfterDiscount = paymentState.due;
+                
+                const completedOrderData = {
+                    ...currentPaymentOrder,
+                    total: finalTotalAfterDiscount,
+                    totalBeforeDiscount: currentPaymentOrder.total, 
+                    discount: paymentState.discount,
+                    customerType: paymentState.customerType,
+                    customerName: paymentState.customerName,
+                    paymentMethod: paymentState.paymentMethod,
+                    user: currentUser.name, 
+                    time: serverTimestamp(), 
+                };
+                delete completedOrderData.firestoreId; 
+                
+                // 1. Log to completed orders (for the "Done" tab)
+                // This listener teleports it to the "Done" tab
+                await addDoc(completedOrdersRef, completedOrderData);
+                
+                // 2. Add to correct sales total
+                let salesUpdate = {};
+                if (paymentState.paymentMethod === 'CASH') {
+                    salesUpdate.salesCash = increment(finalTotalAfterDiscount);
+                } else if (paymentState.paymentMethod === 'Bank Card') {
+                    salesUpdate.salesCard = increment(finalTotalAfterDiscount);
+                } else if (paymentState.paymentMethod === 'Instapay') {
+                    salesUpdate.salesInstapay = increment(finalTotalAfterDiscount);
+                } else if (paymentState.paymentMethod === 'House Account') {
+                    salesUpdate.salesHouseAccount = increment(finalTotalAfterDiscount);
+                }
+                await updateDoc(shiftRef, salesUpdate);
+
+                // 3. Remove from active orders (vanishes from Active tab)
+                await deleteDoc(doc(activeOrdersRef, currentPaymentOrder.firestoreId));
+                
+                // 4. Show receipt
+                showReceipt(completedOrderData); 
+
+                // 5. Close payment modal
+                closePaymentModal(); 
+
+            } catch (error) {
+                 console.error("Error confirming payment:", error);
+                 alert("Database Error: " + error.message);
+                 confirmBtn.disabled = false; // Re-enable on error
+                 confirmBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+        
+        function showReceipt(orderData) {
+            document.getElementById('orderNum').innerText = orderData.id;
+            document.getElementById('receiptTotal').innerText = formatMoney(orderData.total);
+            
+            document.getElementById('receiptCustomer').innerText = orderData.customerName || 'Random Customer';
+            document.getElementById('receiptPaymentMethod').innerText = orderData.paymentMethod;
+
+            let itemsHtml = orderData.cart.map(item => `<div class="border-b border-dashed border-gray-200 pb-1 mb-1"><div class="flex justify-between"><span>${item.qty} x ${item.name}</span><span>${((item.price + (item.addons || []).reduce((s, a) => s + a.price, 0)) * item.qty).toFixed(2)}</span></div></div>`).join('');
+            
+            document.getElementById('receiptItems').innerHTML = itemsHtml;
+
+            document.getElementById('receiptSubtotal').innerText = formatMoney(orderData.totalBeforeDiscount - (orderData.serviceCharge || 0));
+            document.getElementById('receiptServiceCharge').innerText = formatMoney(orderData.serviceCharge || 0);
+            
+            const discountEl = document.getElementById('receiptDiscountRow');
+            if (orderData.discount > 0) {
+                document.getElementById('receiptDiscount').innerText = `- ${formatMoney(orderData.discount)}`;
+                discountEl.classList.remove('hidden');
+            } else {
+                discountEl.classList.add('hidden');
+            }
+
+            document.getElementById('checkoutModal').classList.add('flex');
+            document.getElementById('checkoutModal').classList.remove('hidden');
+        }
+
+        window.closeCheckoutModal = () => {
+            document.getElementById('checkoutModal').classList.add('hidden');
+            document.getElementById('checkoutModal').classList.remove('flex');
+            // We do NOT resetCart() here anymore, it was reset on submit.
+        }
+        
+        // --- SIDEBAR TABS ---
+        window.switchSidebarTab = (tab) => {
+            document.getElementById('sidebar-content-cart').classList.add('hidden');
+            document.getElementById('sidebar-content-orders').classList.add('hidden');
+            document.getElementById('sidebar-content-done').classList.add('hidden');
+            
+            document.getElementById('sidebar-tab-cart').classList.remove('text-green-600', 'border-b-2', 'border-green-500', 'bg-green-50');
+            document.getElementById('sidebar-tab-orders').classList.remove('text-green-600', 'border-b-2', 'border-green-500', 'bg-green-50');
+            document.getElementById('sidebar-tab-done').classList.remove('text-green-600', 'border-b-2', 'border-green-500', 'bg-green-50');
+            
+            if (tab === 'cart') {
+                document.getElementById('sidebar-content-cart').classList.remove('hidden');
+                document.getElementById('sidebar-tab-cart').classList.add('text-green-600', 'border-b-2', 'border-green-500', 'bg-green-50');
+            } else if (tab === 'orders') {
+                document.getElementById('sidebar-content-orders').classList.remove('hidden');
+                document.getElementById('sidebar-tab-orders').classList.add('text-green-600', 'border-b-2', 'border-green-500', 'bg-green-50');
+            } else if (tab === 'done') {
+                document.getElementById('sidebar-content-done').classList.remove('hidden');
+                document.getElementById('sidebar-tab-done').classList.add('text-green-600', 'border-b-2', 'border-green-500', 'bg-green-50');
+            }
+        }
+
+        // Renders the "Active Orders" list from the live `activeOrders` data
+        function renderActiveOrders() {
+            const container = document.getElementById('activeOrdersContainer');
+            // A new order is in progress if the cart is not empty
+            const newOrderInProgress = cart.length > 0; 
+
+            if (activeOrders.length === 0) {
+                container.innerHTML = `<div class="text-center text-gray-400 mt-10"><i class="fa-solid fa-clock-rotate-left text-4xl mb-2 text-gray-300"></i><p>No active orders</p></div>`;
+                document.getElementById('activeOrderBadge').classList.add('hidden');
+                return;
+            }
+            document.getElementById('activeOrderBadge').classList.remove('hidden');
+            container.innerHTML = activeOrders.map((order) => {
+                const isDineIn = order.type === 'dine-in';
+                const title = isDineIn ? order.table : `Takeaway #${order.id}`;
+                const icon = isDineIn ? 'fa-utensils' : 'fa-bag-shopping';
+                const color = isDineIn ? 'border-l-blue-500' : 'border-l-green-500';
+                const timeStr = order.time ? new Date(order.time.seconds * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '...';
+
+                // This implements the new logic to disable "Pay" buttons
+                const disabled = newOrderInProgress;
+                const disabledClasses = disabled ? 'opacity-40 cursor-not-allowed' : 'hover:bg-green-700';
+                const disabledTitle = disabled ? 'title="Submit your new order first"' : '';
+
+                return `
+                <div class="bg-white p-3 rounded-lg shadow-sm border border-l-4 ${color} border-gray-100 relative">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <h3 class="font-bold text-gray-800"><i class="fa-solid ${icon} text-xs mr-2 text-gray-400"></i>${title}</h3>
+                            <p class="text-xs text-gray-500">${timeStr} • ${order.user}</p>
+                        </div>
+                        <span class="font-bold text-gray-800 text-sm">${formatMoney(order.total)}</span>
+                    </div>
+                    <div class="text-xs text-gray-600 mb-3 line-clamp-2">
+                        ${order.cart.map(i => `${i.qty}x ${i.name}`).join(', ')}
+                    </div>
+                    <button onclick="initiatePayment('${order.firestoreId}')" class="w-full py-2 bg-green-600 text-white text-sm font-bold rounded transition ${disabledClasses}" ${disabled ? 'disabled' : ''} ${disabledTitle}>
+                        <i class="fa-solid fa-dollar-sign mr-1"></i> Pay
+                    </button>
+                </div>
+            `}).join('');
+        }
+
+        // --- STARTUP ---
+        initFirebase();
+    </script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        .category-active { background-color: #10B981; color: white; border-color: #10B981; }
+        .keypad-btn:active { background-color: #e5e7eb; transform: scale(0.95); }
+        .fade-out { opacity: 0; pointer-events: none; transition: opacity 0.3s ease-out; }
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; margin: 0; 
+        }
+        @keyframes keyframes-fade-in-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in-up { animation: keyframes-fade-in-up 0.3s ease-out; }
+
+        /* Payment method button selected state */
+        .payment-method-btn.selected {
+             background-color: #ECFDF5;
+             color: #065F46;
+             border-color: #10B981;
+             box-shadow: 0 0 0 2px #10B981;
+        }
+    </style>
+
+</head>
+<body class="h-screen w-full flex overflow-hidden text-gray-800 relative">
+
+    <!-- LOGIN SCREEN -->
+    <div id="loginScreen" class="fixed inset-0 bg-gray-900 z-[100] flex items-center justify-center transition-opacity duration-300">
+        <div class="bg-white w-full max-w-4xl h-full md:h-auto md:max-h-[95vh] md:rounded-3xl shadow-2xl overflow-hidden flex flex-col md:flex-row">
+            <!-- Left Side: Brand -->
+            <div class="bg-green-600 p-10 flex flex-col justify-between text-white md:w-5/12">
+                <div>
+                    <div class="w-16 h-16 rounded-full bg-white bg-opacity-20 flex items-center justify-center mb-6">
+                         <i class="fa-solid fa-leaf text-3xl"></i>
+                    </div>
+                    <h1 class="text-4xl font-bold mb-2">Greeminto</h1>
+                    <h2 class="text-xl font-light opacity-90">Cafe POS System</h2>
+                </div>
+                <div class="text-sm opacity-70 mt-8 md:mt-0">
+                    &copy; 2025 Greeminto Cafe<br>
+                    Damietta, Egypt
+                </div>
+            </div>
+
+            <!-- Right Side: Login Form -->
+            <div class="p-10 flex-1 bg-gray-50 flex flex-col items-center justify-center overflow-y-auto">
+                <h3 class="text-2xl font-bold text-gray-800 mb-2">Staff Login</h3>
+                <p class="text-gray-500 mb-8 text-sm">Enter your PIN code to access the terminal</p>
+                
+                <div class="w-full max-w-xs mb-6">
+                    <input type="password" id="pinDisplay" readonly class="w-full bg-white text-center text-3xl font-bold tracking-[1em] py-3 border-2 border-gray-200 rounded-xl text-gray-800 focus:outline-none focus:border-green-500 transition-colors h-16 placeholder-gray-300" placeholder="•••••">
+                    <p id="loginError" class="text-red-500 text-xs text-center mt-2 h-4 font-medium"></p>
+                </div>
+
+                <div class="grid grid-cols-3 gap-4 w-full max-w-xs mb-6">
+                    <button onclick="appendPin('1')" class="keypad-btn h-14 rounded-xl bg-white shadow-sm border border-gray-200 text-xl font-semibold text-gray-700">1</button>
+                    <button onclick="appendPin('2')" class="keypad-btn h-14 rounded-xl bg-white shadow-sm border border-gray-200 text-xl font-semibold text-gray-700">2</button>
+                    <button onclick="appendPin('3')" class="keypad-btn h-14 rounded-xl bg-white shadow-sm border border-gray-200 text-xl font-semibold text-gray-700">3</button>
+                    <button onclick="appendPin('4')" class="keypad-btn h-14 rounded-xl bg-white shadow-sm border border-gray-200 text-xl font-semibold text-gray-700">4</button>
+                    <button onclick="appendPin('5')" class="keypad-btn h-14 rounded-xl bg-white shadow-sm border border-gray-200 text-xl font-semibold text-gray-700">5</button>
+                    <button onclick="appendPin('6')" class="keypad-btn h-14 rounded-xl bg-white shadow-sm border border-gray-200 text-xl font-semibold text-gray-700">6</button>
+                    <button onclick="appendPin('7')" class="keypad-btn h-14 rounded-xl bg-white shadow-sm border border-gray-200 text-xl font-semibold text-gray-700">7</button>
+                    <button onclick="appendPin('8')" class="keypad-btn h-14 rounded-xl bg-white shadow-sm border border-gray-200 text-xl font-semibold text-gray-700">8</button>
+                    <button onclick="appendPin('9')" class="keypad-btn h-14 rounded-xl bg-white shadow-sm border border-gray-200 text-xl font-semibold text-gray-700">9</button>
+                    <button onclick="clearPin()" class="keypad-btn h-14 rounded-xl bg-red-50 border border-red-100 text-red-500 text-lg font-medium hover:bg-red-100">C</button>
+                    <button onclick="appendPin('0')" class="keypad-btn h-14 rounded-xl bg-white shadow-sm border border-gray-200 text-xl font-semibold text-gray-700">0</button>
+                    <button onclick="backspacePin()" class="keypad-btn h-14 rounded-xl bg-gray-100 border border-gray-200 text-gray-600 hover:bg-gray-200"><i class="fa-solid fa-delete-left"></i></button>
+                </div>
+
+                <button onclick="attemptLogin()" class="w-full max-w-xs bg-green-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:bg-green-700 transform transition active:scale-95">Login</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ORDER TYPE SELECTION MODAL -->
+    <div id="typeSelectionModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 z-[80] hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
+            <div class="p-6 border-b border-gray-100">
+                <h2 class="text-2xl font-bold text-gray-800 text-center">Select Order Type</h2>
+                <p class="text-gray-500 text-center text-sm">Required to start order</p>
+            </div>
+            <div class="p-8 flex flex-col md:flex-row gap-6 justify-center items-stretch">
+                <!-- Takeaway Option -->
+                <button onclick="confirmOrderType('takeaway')" class="flex-1 p-8 rounded-xl border-2 border-gray-200 hover:border-green-500 hover:bg-green-50 transition group flex flex-col items-center justify-center">
+                    <div class="w-20 h-20 rounded-full bg-gray-100 group-hover:bg-green-200 flex items-center justify-center mb-4 transition">
+                        <i class="fa-solid fa-bag-shopping text-3xl text-gray-600 group-hover:text-green-700"></i>
+                    </div>
+                    <span class="text-xl font-bold text-gray-800 group-hover:text-green-800">Takeaway</span>
+                    <span class="text-sm text-gray-500 mt-1">Pick-up Order</span>
+                </button>
+
+                <!-- Dine-in Option -->
+                <button onclick="showTableSelection()" class="flex-1 p-8 rounded-xl border-2 border-gray-200 hover:border-blue-500 hover:bg-blue-50 transition group flex flex-col items-center justify-center">
+                    <div class="w-20 h-20 rounded-full bg-gray-100 group-hover:bg-blue-200 flex items-center justify-center mb-4 transition">
+                        <i class="fa-solid fa-utensils text-3xl text-gray-600 group-hover:text-blue-700"></i>
+                    </div>
+                    <span class="text-xl font-bold text-gray-800 group-hover:text-blue-800">Dine-in</span>
+                    <span class="text-sm text-gray-500 mt-1">Eat in Cafe</span>
+                </button>
+            </div>
+
+            <!-- Table Selector (Hidden initially) -->
+            <div id="modalTableSelector" class="hidden bg-gray-50 p-6 border-t border-gray-100">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-gray-700">Select Table</h3>
+                    <button onclick="resetTypeModal()" class="text-sm text-gray-500 hover:text-gray-800"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <button onclick="confirmOrderType('dine-in', 'Table 1')" class="p-4 bg-white border shadow-sm rounded-lg font-bold text-gray-700 hover:bg-blue-500 hover:text-white transition">Table 1</button>
+                    <button onclick="confirmOrderType('dine-in', 'Table 2')" class="p-4 bg-white border shadow-sm rounded-lg font-bold text-gray-700 hover:bg-blue-500 hover:text-white transition">Table 2</button>
+                    <button onclick="confirmOrderType('dine-in', 'Table 3')" class="p-4 bg-white border shadow-sm rounded-lg font-bold text-gray-700 hover:bg-blue-500 hover:text-white transition">Table 3</button>
+                    <button onclick="confirmOrderType('dine-in', 'Table 4')" class="p-4 bg-white border shadow-sm rounded-lg font-bold text-gray-700 hover:bg-blue-500 hover:text-white transition">Table 4</button>
+                    <button onclick="confirmOrderType('dine-in', 'Side Room Left')" class="p-4 bg-white border shadow-sm rounded-lg font-bold text-gray-700 hover:bg-blue-500 hover:text-white transition col-span-2">Side Room Left</button>
+                    <button onclick="confirmOrderType('dine-in', 'Side Room Right')" class="p-4 bg-white border shadow-sm rounded-lg font-bold text-gray-700 hover:bg-blue-500 hover:text-white transition col-span-2">Side Room Right</button>
+                    <button onclick="confirmOrderType('dine-in', 'Private Room')" class="p-4 bg-purple-50 border border-purple-100 shadow-sm rounded-lg font-bold text-purple-800 hover:bg-purple-600 hover:text-white transition col-span-4">Private Room</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN LAYOUT -->
+    <div class="flex-1 flex flex-col h-full overflow-hidden relative">
+        <!-- Header -->
+        <div class="bg-white shadow-sm p-4 flex justify-between items-center z-20 border-b border-gray-200">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center text-green-600">
+                    <i class="fa-solid fa-leaf text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-900 tracking-tight">Greeminto <span class="text-green-500">Cafe</span></h1>
+                    <div class="flex items-center gap-2">
+                        <span id="tillStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-red-100 text-red-600">Till Closed</span>
+                        <p class="text-xs text-gray-500" id="currentUserDisplay">Not Logged In</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="relative w-full max-w-md hidden md:block">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <i class="fa-solid fa-search text-gray-400"></i>
+                </div>
+                <input type="text" id="searchInput" class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg leading-5 bg-gray-50 placeholder-gray-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-green-500 sm:text-sm" placeholder="Search menu items...">
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="openAdminPanel()" class="bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-700 flex items-center gap-2 transition shadow-md">
+                    <i class="fa-solid fa-cash-register"></i>
+                    Till & Admin
+                </button>
+                <div class="hidden sm:block text-right px-2 border-r border-gray-300 mr-2">
+                    <p class="text-sm font-medium" id="currentDate">--</p>
+                    <p class="text-xs text-gray-500" id="currentTime">--:--</p>
+                </div>
+                <button onclick="logout()" title="Logout" class="w-10 h-10 rounded-full bg-red-50 hover:bg-red-100 text-red-500 flex items-center justify-center transition border border-red-200">
+                    <i class="fa-solid fa-power-off"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Menu Categories -->
+        <div class="bg-white border-b border-gray-200 py-2 px-4 overflow-x-auto whitespace-nowrap scrollbar-hide shadow-inner z-10" id="categoryContainer"></div>
+
+        <!-- Menu Grid -->
+        <div class="flex-1 overflow-hidden relative bg-gray-100">
+            <div class="h-full overflow-y-auto p-4 relative">
+                <div id="menuGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 pb-20"></div>
+                <div id="emptyState" class="hidden absolute inset-0 flex flex-col items-center justify-center text-gray-400 pointer-events-none">
+                    <i class="fa-solid fa-mug-hot text-6xl mb-4 text-gray-300"></i>
+                    <p class="text-lg">No items found.</p>
+                </div>
+            </div>
+
+            <!-- Till Locked Overlay -->
+            <div id="tillLockOverlay" class="absolute inset-0 bg-gray-200 bg-opacity-60 backdrop-blur-[2px] z-30 flex flex-col items-center justify-center text-gray-500 transition-opacity duration-300">
+                <div class="bg-white p-6 rounded-2xl shadow-xl flex flex-col items-center text-center max-w-sm mx-4">
+                    <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4 text-red-500">
+                        <i class="fa-solid fa-lock text-3xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-2">Till is Closed</h3>
+                    <p class="text-sm text-gray-500 mb-6">You must open the till shift before adding items.</p>
+                    <button onclick="openAdminPanel()" class="bg-green-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-green-700 w-full">Open Till Panel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Side: Sidebar -->
+    <div class="w-full md:w-96 bg-white shadow-2xl flex flex-col h-full border-l border-gray-200 absolute md:relative transform translate-x-full md:translate-x-0 transition-transform duration-300 z-30" id="cartSidebar">
+        
+        <!-- Sidebar Tabs -->
+        <div class="flex border-b border-gray-200">
+            <button onclick="switchSidebarTab('cart')" id="sidebar-tab-cart" class="flex-1 py-3 text-xs font-bold text-green-600 border-b-2 border-green-500 bg-green-50">
+                <i class="fa-solid fa-cart-plus mr-1"></i> New Order
+            </button>
+            <button onclick="switchSidebarTab('orders')" id="sidebar-tab-orders" class="flex-1 py-3 text-xs font-bold text-gray-500 hover:text-gray-700 relative">
+                <i class="fa-solid fa-clock-rotate-left mr-1"></i> Active
+                <span id="activeOrderBadge" class="hidden absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full"></span>
+            </button>
+            <button onclick="switchSidebarTab('done')" id="sidebar-tab-done" class="flex-1 py-3 text-xs font-bold text-gray-500 hover:text-gray-700 relative">
+                <i class="fa-solid fa-check-double mr-1"></i> Done
+            </button>
+        </div>
+
+        <!-- CART CONTENT (New Order) -->
+        <div id="sidebar-content-cart" class="flex-1 flex flex-col h-full overflow-hidden">
+            <div class="p-3 bg-gray-50 border-b border-gray-200">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="font-bold text-lg text-gray-800">Current Cart</h2>
+                    <button id="clearCartBtn" class="text-red-500 hover:text-red-700 text-xs font-medium hover:bg-red-50 px-2 py-1 rounded">Clear</button>
+                </div>
+                <!-- Current Order Info Display -->
+                <div id="currentOrderInfo" class="hidden bg-white border border-gray-200 rounded-md p-2 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <div id="orderTypeIcon" class="w-8 h-8 rounded bg-gray-100 flex items-center justify-center text-gray-600"></div>
+                        <div>
+                            <p class="text-xs text-gray-500 uppercase font-bold">Order Type</p>
+                            <p class="text-sm font-bold text-gray-800" id="orderTypeLabel">--</p>
+                        </div>
+                    </div>
+                    <div id="tableInfoDisplay" class="hidden text-right">
+                        <p class="text-xs text-gray-500 uppercase font-bold">Table</p>
+                        <p class="text-sm font-bold text-green-600" id="tableLabel">--</p>
+                    </div>
+                </div>
+                <p id="startPrompt" class="text-xs text-center text-gray-400 italic mt-1">Select item to start</p>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4 space-y-3" id="cartItemsContainer">
+                <div class="h-full flex flex-col items-center justify-center text-gray-400 space-y-4 opacity-50">
+                    <i class="fa-solid fa-cart-plus text-6xl"></i>
+                    <div class="text-center"><p class="font-medium">Empty Order</p></div>
+                </div>
+            </div>
+
+            <div class="px-4 py-2 bg-gray-50 border-t border-gray-200">
+                <button onclick="toggleCustomItem()" class="text-green-600 text-sm font-medium flex items-center gap-2 w-full justify-center hover:bg-green-50 py-2 rounded border border-dashed border-green-300"><i class="fa-solid fa-plus"></i> Add Open Item</button>
+                <div id="customItemForm" class="hidden mt-2 space-y-2 bg-white p-2 rounded shadow-sm border">
+                    <input type="text" id="customName" placeholder="Item Name" class="w-full text-sm border rounded px-2 py-1">
+                    <div class="flex gap-2">
+                        <input type="number" id="customPrice" placeholder="Price" class="w-full text-sm border rounded px-2 py-1">
+                        <button onclick="addCustomItem()" class="bg-green-500 text-white px-3 py-1 rounded text-sm">Add</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+                <div class="space-y-2 mb-4">
+                    <div class="flex items-center justify-between mb-2 pb-2 border-b border-gray-100">
+                        <label class="text-xs font-medium text-gray-500">Service Charge</label>
+                        <div class="flex items-center w-24">
+                            <input type="number" id="serviceChargeInput" placeholder="0" class="w-full text-right text-sm border-b border-gray-300 focus:border-green-500 outline-none py-1 bg-transparent" oninput="updateServiceCharge(this.value)">
+                            <span class="text-xs text-gray-400 ml-1">EGP</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between text-gray-900 font-bold text-xl pt-1">
+                        <span>Total</span>
+                        <span id="totalDisplay" class="text-green-600">0.00 EGP</span>
+                    </div>
+                </div>
+                <!-- This button is NOW ONLY for submitting new orders -->
+                <button id="mainCartButton" onclick="submitNewOrder()" class="w-full text-white py-3 rounded-xl font-semibold shadow-lg transform transition duration-200 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700">
+                    <i id="mainCartButtonIcon" class="fa-solid fa-paper-plane"></i>
+                    <span id="mainCartButtonText">Submit Order</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ACTIVE ORDERS CONTENT -->
+        <div id="sidebar-content-orders" class="hidden flex-1 flex flex-col h-full overflow-hidden bg-gray-50">
+            <div class="p-4 border-b border-gray-200 bg-white">
+                <h2 class="font-bold text-gray-800">Active Orders</h2>
+                <p class="text-xs text-gray-500">Submitted orders waiting for payment</p>
+            </div>
+            <div id="activeOrdersContainer" class="flex-1 overflow-y-auto p-4 space-y-3">
+                <div class="text-center text-gray-400 mt-10">
+                    <i class="fa-solid fa-clock-rotate-left text-4xl mb-2 text-gray-300"></i>
+                    <p>No active orders</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- DONE ORDERS CONTENT (NEW) -->
+        <div id="sidebar-content-done" class="hidden flex-1 flex flex-col h-full overflow-hidden bg-gray-50">
+            <div class="p-4 border-b border-gray-200 bg-white">
+                <h2 class="font-bold text-gray-800">Done Orders</h2>
+                <p class="text-xs text-gray-500">Completed sales for this shift</p>
+            </div>
+            <div id="doneOrdersContainer" class="flex-1 overflow-y-auto p-4 space-y-3">
+                <div class="text-center text-gray-400 mt-10">
+                    <i class="fa-solid fa-check-double text-4xl mb-2 text-gray-300"></i>
+                    <p>No completed orders</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Cart Toggle -->
+    <button id="mobileCartToggle" class="md:hidden fixed bottom-4 right-4 bg-green-500 text-white w-14 h-14 rounded-full shadow-xl flex items-center justify-center z-40 hover:bg-green-600 transition">
+        <div class="relative">
+            <i class="fa-solid fa-basket-shopping text-xl"></i>
+            <span id="mobileCartCount" class="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full">0</span>
+        </div>
+    </button>
+
+    <!-- Add-on Modal -->
+    <div id="addonModal" class="fixed inset-0 bg-black bg-opacity-50 z-[60] hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm p-6">
+            <h3 class="text-xl font-bold text-gray-900 mb-1">Add Modifier</h3>
+            <p class="text-sm text-gray-500 mb-4">Add an extra to <span id="addonTargetName" class="font-semibold text-green-600"></span></p>
+            <div class="space-y-4">
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Name</label><input type="text" id="addonName" class="w-full border rounded p-2"></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Price</label><input type="number" id="addonPrice" class="w-full border rounded p-2"></div>
+                <div class="flex gap-3 mt-6">
+                    <button onclick="closeAddonModal()" class="flex-1 py-2 border rounded text-gray-700">Cancel</button>
+                    <button onclick="confirmAddon()" class="flex-1 py-2 bg-green-600 text-white rounded shadow-sm">Add</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAYMENT MODAL (NEW) -->
+    <div id="paymentModal" class="fixed inset-0 bg-gray-900 bg-opacity-70 z-[70] hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-gray-50 w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
+            <!-- Header -->
+            <div class="p-5 border-b border-gray-200 bg-white flex justify-between items-center">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-800">Finalize Payment</h2>
+                    <p class="text-sm text-gray-500">Order #<span id="paymentModalOrderNum"></span></p>
+                </div>
+                <button onclick="closePaymentModal()" class="w-8 h-8 rounded-full bg-gray-200 hover:bg-gray-300 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark text-gray-600"></i>
+                </button>
+            </div>
+
+            <!-- Content -->
+            <div class="flex-1 p-6 space-y-6">
+                <!-- Customer Section -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-2">Customer</label>
+                    <div class="p-1 bg-gray-200 rounded-lg flex gap-1">
+                        <button id="custTabRandom" onclick="switchPaymentCustomerTab('Random')" class="flex-1 py-2 text-sm font-medium text-gray-500 rounded-md">Random Customer</button>
+                        <button id="custTabRegular" onclick="switchPaymentCustomerTab('Regular')" class="flex-1 py-2 text-sm font-medium text-gray-500 rounded-md">Regular Customer</button>
+                    </div>
+                    <div id="regularCustomerDetails" class="hidden mt-4 space-y-4">
+                        <input type="text" id="customerName" placeholder="Customer Name" class="w-full text-sm border-gray-300 rounded-lg p-3" oninput="updatePaymentModalTotals(null, this.value)">
+                        <div class="relative">
+                            <input type="number" id="discountAmount" placeholder="0" class="w-full text-sm border-gray-300 rounded-lg p-3 font-bold" oninput="updatePaymentModalTotals(parseFloat(this.value) || 0)">
+                            <span class="absolute right-4 top-3 text-sm text-gray-400">EGP Discount</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Payment Method Section -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-2">Payment Method</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button id="payMethod-CASH" onclick="selectPaymentMethod('CASH')" class="payment-method-btn p-4 bg-white border border-gray-200 rounded-lg text-gray-700 font-bold text-left flex items-center gap-3 transition-all">
+                            <i class="fa-solid fa-money-bill-wave text-green-500 text-xl"></i> CASH
+                        </button>
+                        <button id="payMethod-Bank Card" onclick="selectPaymentMethod('Bank Card')" class="payment-method-btn p-4 bg-white border border-gray-200 rounded-lg text-gray-700 font-bold text-left flex items-center gap-3 transition-all">
+                            <i class="fa-solid fa-credit-card text-blue-500 text-xl"></i> Bank Card
+                        </button>
+                        <button id="payMethod-Instapay" onclick="selectPaymentMethod('Instapay')" class="payment-method-btn p-4 bg-white border border-gray-200 rounded-lg text-gray-700 font-bold text-left flex items-center gap-3 transition-all">
+                            <i class="fa-solid fa-mobile-screen text-purple-500 text-xl"></i> Instapay
+                        </button>
+                        <button id="payMethod-House Account" onclick="selectPaymentMethod('House Account')" class="payment-method-btn p-4 bg-white border border-gray-200 rounded-lg text-gray-700 font-bold text-left flex items-center gap-3 transition-all" disabled>
+                            <i class="fa-solid fa-house-user text-red-500 text-xl"></i> House Account
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="p-6 bg-white border-t border-gray-200 space-y-4">
+                <div class="space-y-2">
+                    <div class="flex justify-between text-sm text-gray-600">
+                        <span>Total</span>
+                        <span id="paymentModalTotal">0.00 EGP</span>
+                    </div>
+                    <div class="flex justify-between text-2xl font-bold text-green-600">
+                        <span>Amount Due</span>
+                        <span id="paymentModalDue">0.00 EGP</span>
+                    </div>
+                </div>
+                <button id="confirmPaymentBtn" onclick="confirmPayment()" class="w-full bg-green-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:bg-green-700 transition opacity-50 cursor-not-allowed" disabled>
+                    Confirm Payment
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Checkout Success Modal -->
+    <div id="checkoutModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="bg-green-500 p-4 text-center">
+                <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-2 shadow-md">
+                    <i class="fa-solid fa-check text-3xl text-green-500"></i>
+                </div>
+                <h3 class="text-white font-bold text-xl">Order Completed!</h3>
+                <p class="text-green-100 text-sm">Greeminto Cafe</p>
+            </div>
+            <div class="p-6 bg-gray-50">
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100 mb-4 receipt-paper">
+                    <div class="text-center border-b border-gray-200 pb-2 mb-2">
+                        <h4 class="font-bold text-gray-800 uppercase">Greeminto Cafe</h4>
+                        <p class="text-xs text-gray-500">Damietta, Egypt</p>
+                        <p class="text-xs text-gray-400 mt-1">Order #<span id="orderNum"></span></p>
+                    </div>
+                    
+                    <div id="receiptItems" class="space-y-1 text-sm text-gray-700 max-h-40 overflow-y-auto mb-2"></div>
+                    
+                    <div class="border-t border-gray-200 pt-2 mt-2 space-y-1 text-sm">
+                        <div class="flex justify-between text-gray-600">
+                            <span>Subtotal</span>
+                            <span id="receiptSubtotal">0.00</span>
+                        </div>
+                        <div class="flex justify-between text-gray-600">
+                            <span>Service Charge</span>
+                            <span id="receiptServiceCharge">0.00</span>
+                        </div>
+                        <div id="receiptDiscountRow" class="flex justify-between text-red-500 font-medium hidden">
+                            <span>Discount</span>
+                            <span id="receiptDiscount">0.00</span>
+                        </div>
+                        <div class="flex justify-between font-bold text-gray-900 text-lg pt-1 border-t border-dashed border-gray-200 mt-2">
+                            <span>Total Paid</span>
+                            <span id="receiptTotal">0.00 EGP</span>
+                        </div>
+                    </div>
+
+                     <div class="border-t border-gray-200 pt-2 mt-2 text-xs text-gray-500">
+                        <p>Customer: <span id="receiptCustomer" class="font-medium text-gray-700"></span></p>
+                        <p>Paid via: <span id="receiptPaymentMethod" class="font-medium text-gray-700"></span></p>
+                    </div>
+                </div>
+                <button onclick="closeCheckoutModal()" class="w-full bg-green-500 text-white py-2 rounded-lg font-medium hover:bg-green-600 transition">New Order</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Modal -->
+    <div id="adminModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm transition-opacity">
+        <div class="bg-white w-full max-w-6xl h-[90vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <div class="bg-gray-50 border-b border-gray-200 p-6 flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-gray-800">Till & Order Management</h2>
+                <button onclick="closeAdminPanel()" class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center"><i class="fa-solid fa-xmark text-gray-600"></i></button>
+            </div>
+            <div class="flex border-b border-gray-200 bg-white">
+                <button onclick="switchAdminTab('till')" id="tab-till" class="flex-1 py-4 text-sm font-medium text-green-600 border-b-2 border-green-500 bg-green-50">Till Summary</button>
+                <button onclick="switchAdminTab('orders')" id="tab-orders-admin" class="flex-1 py-4 text-sm font-medium text-gray-500">Done/Sold Orders</button>
+            </div>
+            <div class="flex-1 overflow-y-auto bg-gray-50 p-6">
+                <div id="content-till" class="space-y-6">
+                    <div id="adminTillStatusBanner" class="p-4 rounded-xl flex justify-between items-center shadow-sm"></div>
+                    <!-- Main Summary Boxes -->
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="bg-white p-4 rounded-xl shadow-sm"><p class="text-xs font-semibold text-gray-400">OPENING</p><p class="text-2xl font-bold text-gray-800" id="dispOpening">0.00</p></div>
+                        <div class="bg-white p-4 rounded-xl shadow-sm"><p class="text-xs font-semibold text-gray-400">TOTAL SALES</p><p class="text-2xl font-bold text-green-600" id="dispTotalSales">0.00</p></div>
+                        <div class="bg-white p-4 rounded-xl shadow-sm"><p class="text-xs font-semibold text-gray-400">NET PAY IN/OUT</p><p class="text-2xl font-bold text-blue-600" id="dispNetIO">0.00</p></div>
+                        <div class="bg-white p-4 rounded-xl shadow-sm border-blue-100 ring-2 ring-blue-50"><p class="text-xs font-semibold text-blue-500">EXPECTED IN DRAWER</p><p class="text-2xl font-bold text-gray-900" id="dispExpected">0.00</p></div>
+                    </div>
+                    <!-- Till Operations -->
+                    <div class="bg-white rounded-xl shadow-sm p-6 grid grid-cols-3 gap-4">
+                        <button onclick="showPayInOut('in')" id="btnPayIn" class="py-3 bg-green-100 text-green-700 rounded-lg">Pay In</button>
+                        <button onclick="showPayInOut('out')" id="btnPayOut" class="py-3 bg-red-100 text-red-700 rounded-lg">Pay Out</button>
+                        <button onclick="initCloseTill()" id="btnCloseTill" class="py-3 bg-gray-800 text-white rounded-lg">Close Till</button>
+                        <button onclick="initOpenTill()" id="btnOpenTill" class="py-3 bg-green-600 text-white rounded-lg col-span-3 hidden">Open Till</button>
+                    </div>
+                    <!-- Sales Breakdown -->
+                    <div class="bg-white rounded-xl shadow-sm p-6">
+                        <h3 class="font-bold text-gray-800 mb-4">Sales by Payment Type</h3>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <div class="bg-green-50 p-3 rounded-lg border border-green-200"><p class="text-xs font-medium text-green-700">CASH</p><p class="text-xl font-bold text-green-800" id="dispCashSales">0.00</p></div>
+                            <div class="bg-blue-50 p-3 rounded-lg border border-blue-200"><p class="text-xs font-medium text-blue-700">BANK CARD</p><p class="text-xl font-bold text-blue-800" id="dispCardSales">0.00</p></div>
+                            <div class="bg-purple-50 p-3 rounded-lg border border-purple-200"><p class="text-xs font-medium text-purple-700">INSTAPAY</p><p class="text-xl font-bold text-purple-800" id="dispInstapaySales">0.00</p></div>
+                            <div class="bg-red-50 p-3 rounded-lg border border-red-200"><p class="text-xs font-medium text-red-700">HOUSE ACCOUNT</p><p class="text-xl font-bold text-red-800" id="dispHouseSales">0.00</p></div>
+                        </div>
+                    </div>
+                    <!-- Logs -->
+                    <div class="bg-white rounded-xl shadow-sm overflow-hidden"><table class="w-full text-sm text-left"><thead class="bg-gray-50 text-gray-500"><tr><th class="px-4 py-3 font-medium">Time</th><th class="px-4 py-3 font-medium">User</th><th class="px-4 py-3 font-medium">Type</th><th class="px-4 py-3 font-medium">Note</th><th class="px-4 py-3 font-medium text-right">Amount</th></tr></thead><tbody id="movementsLog" class="divide-y divide-gray-100"></tbody></table></div>
+                </div>
+                <div id="content-orders-admin" class="hidden"><div class="bg-white rounded-xl shadow-sm overflow-hidden"><table class="w-full text-sm text-left"><thead class="bg-gray-50 text-gray-500"><tr><th class="px-4 py-3 font-medium">Order #</th><th class="px-4 py-3 font-medium">Time</th><th class="px-4 py-3 font-medium">Type</th><th class="px-4 py-3 font-medium">Customer</th><th class="px-4 py-3 font-medium">Payment</th><th class="px-4 py-3 font-medium text-right">Total</th></tr></thead><tbody id="ordersLogAdmin" class="divide-y divide-gray-100"></tbody></table></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Utility Modal -->
+    <div id="utilityModal" class="fixed inset-0 bg-black bg-opacity-50 z-[60] hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm p-6">
+            <h3 id="utilModalTitle" class="text-xl font-bold text-gray-900 mb-2">Action</h3>
+            <div class="space-y-4">
+                <input type="number" id="utilInputAmount" class="w-full border rounded-lg p-2 text-lg font-bold">
+                <div id="utilNoteContainer"><input type="text" id="utilInputNote" class="w-full border rounded-lg p-2" placeholder="Note"></div>
+                <div id="utilVarianceDisplay" class="hidden bg-gray-50 p-3 rounded-lg text-sm">
+                    <div class="flex justify-between text-gray-600"><span>Expected Cash:</span><span id="utilExpectedVal">0.00</span></div>
+                    <div class="flex justify-between font-bold text-red-500"><span>Variance:</span><span id="utilVarianceVal">0.00</span></div>
+                </div>
+                <div class="flex gap-3 mt-6"><button onclick="closeUtilModal()" class="flex-1 border rounded py-2">Cancel</button><button id="utilConfirmBtn" class="flex-1 bg-green-600 text-white rounded py-2">Confirm</button></div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
